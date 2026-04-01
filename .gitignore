@@ -1,41 +1,149 @@
-# Prerequisites
-*.d
+# ============================================================
+#  BUILD & CMAKE
+# ============================================================
+build/
+build-*/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+_deps/
+*.cmake
+!CMakeLists.txt
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Linker files
-*.ilk
-
-# Debugger Files
-*.pdb
-
-# Compiled Dynamic libraries
+# ============================================================
+#  COMPILATEUR & BINAIRES
+# ============================================================
+*.exe
+*.dll
 *.so
 *.dylib
-*.dll
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
 *.a
 *.lib
+*.o
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.idb
 
-# Executables
-*.exe
-*.out
-*.app
+# ============================================================
+#  VS CODE
+# ============================================================
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
 
-# debug information files
-*.dwo
+# ============================================================
+#  QT
+# ============================================================
+*.pro.user
+*.qbs.user
+*.moc
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.qmlc
+*.jsc
+Makefile
+object_script.*.Release
+object_script.*.Debug
+*_plugin_import.cpp
+/.qmake.cache
+/.qmake.stash
+*.pb.h
+*.pb.cc
+*.autosave
+*.qrc.depends
+
+# ============================================================
+#  POSTGRESQL / BASE DE DONNÉES
+# ============================================================
+*.sql.bak
+*.dump
+*.pgdump
+pgdata/
+postgres_data/
+
+# ============================================================
+#  LOGS & DONNÉES COLLECTÉES
+# ============================================================
+*.log
+*.txt.bak
+logs/
+data/
+keylog_*.txt
+captures/
+
+# ============================================================
+#  FICHIERS SENSIBLES
+# ============================================================
+config.ini
+config.json
+secrets.*
+*.env
+.env
+credentials.*
+db_config.*
+
+# ============================================================
+#  WINDOWS
+# ============================================================
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+*.tmp
+*.temp
+~$*
+
+# ============================================================
+#  VISUAL STUDIO (au cas où)
+# ============================================================
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.vcxproj.filters
+*.vcxproj.user
+x64/
+x86/
+[Dd]ebug/
+[Rr]elease/
+[Dd]ebug*/
+[Rr]elease*/
+
+# ============================================================
+#  MINGW / MSYS2
+# ============================================================
+*.stackdump
+
+# ============================================================
+#  WINSOCK / RÉSEAU
+# ============================================================
+*.pcap
+*.cap
+captures/
+
+# ============================================================
+#  WRAPPERS & FURTIVITÉ (cercle 8)
+# ============================================================
+wrapper/bin/
+*.packed
+*.encrypted
+
+# ============================================================
+#  DIVERS
+# ============================================================
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
