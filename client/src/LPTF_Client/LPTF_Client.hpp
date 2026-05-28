@@ -1,0 +1,35 @@
+#pragma once
+
+#include <string>
+#include <vector>
+#include "LPTF_Socket/LPTF_Socket.hpp"
+#include "LPTF_Packet/LPTF_Packet.hpp"
+
+class LPTF_Client {
+
+private:
+    LPTF_Socket _socket;
+    bool        _keylogging;
+
+    // ── Méthodes privées de collecte ────────────────────
+    std::string getSysInfo();
+    std::string getProcessList();
+    std::string execCommand(const std::string& cmd);
+    void        startKeylog();
+    void        stopKeylog();
+
+public:
+    // ── Forme canonique de Coplien ──────────────────────
+    LPTF_Client();
+    LPTF_Client(const LPTF_Client& other);
+    LPTF_Client& operator=(const LPTF_Client& other);
+    ~LPTF_Client();
+
+    // ── Connexion ───────────────────────────────────────
+    bool connect(const std::string& ip, int port);
+    void disconnect();
+    void run();
+
+    // ── Getters ─────────────────────────────────────────
+    bool isKeylogging() const;
+};

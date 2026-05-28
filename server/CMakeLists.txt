@@ -18,4 +18,5 @@ target_link_libraries(server PRIVATE shared)
 # Winsock2 sur Windows
 if (WIN32)
     target_link_libraries(server PRIVATE ws2_32)
+    target_link_libraries(server PRIVATE shared ws2_32 pthread)
 endif()

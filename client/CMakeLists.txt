@@ -5,6 +5,7 @@ project(client VERSION 1.0 LANGUAGES CXX)
 # Fichiers sources du client
 add_executable(client
     src/main.cpp
+    src/LPTF_Client/LPTF_Client.cpp
 )
 
 # Accès aux headers partagés (LPTF_Socket, etc.)
