@@ -1,4 +1,5 @@
 #include "LPTF_Socket/LPTF_Socket.hpp"
+#include "LPTF_Packet/LPTF_Packet.hpp"
 #include <iostream>
 #include <windows.h>
 
@@ -8,8 +9,6 @@ int main()
 
     LPTF_Socket client;
 
-    std::cout << "Tentative de connexion..." << std::endl;
-
     if (!client.connectTo("127.0.0.1", 9090)) {
         std::cerr << "Connexion échouée" << std::endl;
         system("pause");
@@ -18,21 +17,27 @@ int main()
 
     std::cout << "Connecté au serveur !" << std::endl;
 
-    std::string message;
-    while (true) {
-        std::cout << "Message : ";
-        std::getline(std::cin, message);
+    // Envoi d'un PING pour tester le protocole
+    LPTF_Packet pingPacket;
+    pingPacket.setType(PacketType::PING);
+    pingPacket.setStatus(PacketStatus::REQUEST);
+    pingPacket.setPayload("Hello serveur !");
 
-        if (message == "exit")
-            break;
+    std::vector<uint8_t> serialized = pingPacket.serialize();
+    client.sendRawData(serialized);
+    std::cout << "PING envoyé (" << serialized.size() << " octets)" << std::endl;
 
-        client.sendData(message);
-
-        std::string response = client.receiveData();
-        if (!response.empty())
-            std::cout << "Serveur : " << response << std::endl;
+    // Attente d'une réponse
+    std::vector<uint8_t> response = client.receiveRawData();
+    if (!response.empty()) {
+        LPTF_Packet responsePacket;
+        if (responsePacket.deserialize(response)) {
+            std::cout << "Réponse reçue - type: " << (int)responsePacket.getType()
+                      << " payload: " << responsePacket.getPayloadStr() << std::endl;
+        }
     }
 
+    system("pause");
     client.disconnect();
     return 0;
 }

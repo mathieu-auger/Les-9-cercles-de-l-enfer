@@ -7,6 +7,7 @@ LPTF_Socket::LPTF_Socket()
     : _serverSocket(INVALID_SOCKET)
     , _port(0)
     , _running(false)
+    , _callback(nullptr)
 {
     WSADATA wsaData;
     WSAStartup(MAKEWORD(2, 2), &wsaData);
@@ -17,6 +18,7 @@ LPTF_Socket::LPTF_Socket(const LPTF_Socket& other)
     : _serverSocket(INVALID_SOCKET)
     , _port(other._port)
     , _running(false)
+    , _callback(other._callback)
 {
     WSADATA wsaData;
     WSAStartup(MAKEWORD(2, 2), &wsaData);
@@ -27,10 +29,11 @@ LPTF_Socket& LPTF_Socket::operator=(const LPTF_Socket& other)
 {
     if (this != &other) {
         stop();
-        _port          = other._port;
-        _running       = false;
-        _serverSocket  = INVALID_SOCKET;
+        _port         = other._port;
+        _running      = false;
+        _serverSocket = INVALID_SOCKET;
         _clientSockets.clear();
+        _callback     = other._callback;
     }
     return *this;
 }
@@ -98,6 +101,7 @@ bool LPTF_Socket::run()
             break;
         }
 
+        // Nouvelle connexion entrante
         if (FD_ISSET(_serverSocket, &readfds)) {
             SOCKET newClient = accept(_serverSocket, NULL, NULL);
             if (newClient != INVALID_SOCKET) {
@@ -106,26 +110,31 @@ bool LPTF_Socket::run()
             }
         }
 
+        // Données reçues d'un client existant
         for (int i = 0; i < (int)_clientSockets.size(); i++) {
             SOCKET client = _clientSockets[i];
 
             if (FD_ISSET(client, &readfds)) {
-                char buffer[4096];
-                int bytesReceived = recv(client, buffer, sizeof(buffer) - 1, 0);
+                std::vector<uint8_t> data = receiveRaw(client);
 
-                if (bytesReceived <= 0) {
+                if (data.empty()) {
                     std::cout << "Client déconnecté" << std::endl;
                     disconnectClient(client);
                     i--;
-                } else {
-                    buffer[bytesReceived] = '\0';
-                    std::cout << "Reçu : " << buffer << std::endl;
-                    sendTo(client, "Message reçu : " + std::string(buffer));
+                } else if (_callback) {
+                    // On appelle le callback avec la socket et les données brutes
+                    _callback(client, data);
                 }
             }
         }
     }
     return true;
+}
+
+// ── setCallback() ────────────────────────────────────────────────────────────
+void LPTF_Socket::setCallback(const PacketCallback& callback)
+{
+    _callback = callback;
 }
 
 // ── stop() ───────────────────────────────────────────────────────────────────
@@ -151,7 +160,23 @@ bool LPTF_Socket::sendTo(SOCKET client, const std::string& data)
 
     int result = send(client, data.c_str(), (int)data.size(), 0);
     if (result == SOCKET_ERROR) {
-        std::cerr << "Erreur send : " << WSAGetLastError() << std::endl;
+        std::cerr << "Erreur sendTo : " << WSAGetLastError() << std::endl;
+        return false;
+    }
+    return true;
+}
+
+// ── sendRaw() ────────────────────────────────────────────────────────────────
+bool LPTF_Socket::sendRaw(SOCKET client, const std::vector<uint8_t>& data)
+{
+    if (client == INVALID_SOCKET)
+        return false;
+
+    int result = send(client,
+                      reinterpret_cast<const char*>(data.data()),
+                      (int)data.size(), 0);
+    if (result == SOCKET_ERROR) {
+        std::cerr << "Erreur sendRaw : " << WSAGetLastError() << std::endl;
         return false;
     }
     return true;
@@ -171,6 +196,23 @@ std::string LPTF_Socket::receiveFrom(SOCKET client)
 
     buffer[bytesReceived] = '\0';
     return std::string(buffer);
+}
+
+// ── receiveRaw() ─────────────────────────────────────────────────────────────
+std::vector<uint8_t> LPTF_Socket::receiveRaw(SOCKET client)
+{
+    if (client == INVALID_SOCKET)
+        return {};
+
+    uint8_t buffer[4096];
+    int bytesReceived = recv(client,
+                             reinterpret_cast<char*>(buffer),
+                             sizeof(buffer), 0);
+
+    if (bytesReceived <= 0)
+        return {};
+
+    return std::vector<uint8_t>(buffer, buffer + bytesReceived);
 }
 
 // ── disconnectClient() ───────────────────────────────────────────────────────
@@ -227,6 +269,22 @@ bool LPTF_Socket::sendData(const std::string& data)
     return true;
 }
 
+// ── sendRawData() ────────────────────────────────────────────────────────────
+bool LPTF_Socket::sendRawData(const std::vector<uint8_t>& data)
+{
+    if (_serverSocket == INVALID_SOCKET)
+        return false;
+
+    int result = send(_serverSocket,
+                      reinterpret_cast<const char*>(data.data()),
+                      (int)data.size(), 0);
+    if (result == SOCKET_ERROR) {
+        std::cerr << "Erreur sendRawData : " << WSAGetLastError() << std::endl;
+        return false;
+    }
+    return true;
+}
+
 // ── receiveData() ────────────────────────────────────────────────────────────
 std::string LPTF_Socket::receiveData()
 {
@@ -241,6 +299,23 @@ std::string LPTF_Socket::receiveData()
 
     buffer[bytesReceived] = '\0';
     return std::string(buffer);
+}
+
+// ── receiveRawData() ─────────────────────────────────────────────────────────
+std::vector<uint8_t> LPTF_Socket::receiveRawData()
+{
+    if (_serverSocket == INVALID_SOCKET)
+        return {};
+
+    uint8_t buffer[4096];
+    int bytesReceived = recv(_serverSocket,
+                             reinterpret_cast<char*>(buffer),
+                             sizeof(buffer), 0);
+
+    if (bytesReceived <= 0)
+        return {};
+
+    return std::vector<uint8_t>(buffer, buffer + bytesReceived);
 }
 
 // ── disconnect() ─────────────────────────────────────────────────────────────

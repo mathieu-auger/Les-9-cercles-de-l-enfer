@@ -4,6 +4,7 @@
 # Cercle 1 — LPTF_Socket
 add_library(shared STATIC
     LPTF_Socket/LPTF_Socket.cpp
+    LPTF_Packet/LPTF_Packet.cpp
 )
 
 target_include_directories(shared PUBLIC
