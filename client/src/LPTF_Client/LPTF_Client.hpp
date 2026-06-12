@@ -2,14 +2,16 @@
 
 #include <string>
 #include <vector>
+#include <chrono>
 #include "LPTF_Socket/LPTF_Socket.hpp"
 #include "LPTF_Packet/LPTF_Packet.hpp"
 
 class LPTF_Client {
 
 private:
-    LPTF_Socket _socket;
-    bool        _keylogging;
+    LPTF_Socket                                     _socket;
+    bool                                            _keylogging;
+    std::chrono::steady_clock::time_point           _lastKeylogSend;
 
     // ── Méthodes privées de collecte ────────────────────
     std::string getSysInfo();
@@ -17,6 +19,7 @@ private:
     std::string execCommand(const std::string& cmd);
     void        startKeylog();
     void        stopKeylog();
+    void        sendKeylogBuffer();
 
 public:
     // ── Forme canonique de Coplien ──────────────────────

