@@ -171,10 +171,6 @@ void LPTF_Client::run()
 {
     // On passe la socket en mode non-bloquant pour pouvoir
     // envoyer le keylog périodiquement sans attendre recv()
-    u_long mode = 1;
-    SOCKET sock = _socket.getClients().empty()
-        ? INVALID_SOCKET : _socket.getClients()[0];
-    (void)sock;
 
     while (_socket.isRunning()) {
 
@@ -197,10 +193,6 @@ void LPTF_Client::run()
         fd_set readfds;
         FD_ZERO(&readfds);
 
-        // On récupère la socket interne via un select rapide
-        timeval timeout;
-        timeout.tv_sec  = 0;
-        timeout.tv_usec = 100000; // 100ms
 
         std::vector<uint8_t> data = _socket.receiveRawData();
         if (data.empty())
