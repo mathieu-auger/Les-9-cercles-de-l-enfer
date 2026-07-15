@@ -5,12 +5,15 @@
 #include <chrono>
 #include "LPTF_Socket/LPTF_Socket.hpp"
 #include "LPTF_Packet/LPTF_Packet.hpp"
+#include <memory>  
+#include "../../../shared/ISystemFunctions.hpp"
 
 class LPTF_Client {
 
 private:
     LPTF_Socket                                     _socket;
-    bool                                            _keylogging;
+    //bool                                            _keylogging;
+    std::unique_ptr<ISystemFunctions>     _sys; 
     std::chrono::steady_clock::time_point           _lastKeylogSend;
 
     // ── Méthodes privées de collecte ────────────────────
