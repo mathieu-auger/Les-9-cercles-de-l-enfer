@@ -22,25 +22,42 @@ endif()
 
 # ── Version GUI (nouvelle) ────────────────────────────────────────────────────
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
-
-# Qt6 exige que les fichiers avec Q_OBJECT soient traités par MOC
-# cmake le fait automatiquement avec AUTOMOC
 set(CMAKE_AUTOMOC ON)
 
 add_executable(server_gui
     src/main_gui.cpp
     src/gui/StartDialog.cpp
     src/gui/MainWindow.cpp
+    src/LPTF_Database/LPTF_Database.cpp
+)
+
+set_source_files_properties(
+    src/LPTF_Database/LPTF_Database.cpp
+    PROPERTIES
+    COMPILE_FLAGS "-Wno-error -Wno-deprecated-declarations"
 )
 
 target_include_directories(server_gui PRIVATE
     ${CMAKE_SOURCE_DIR}/shared
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    "C:/Program Files/msys64/mingw64/include"
+)
+
+# ── Знайти pqxx і pq ────────────────────────────────────────────────────────
+find_library(PQXX_LIB pqxx
+    PATHS "C:/Program Files/msys64/mingw64/lib"
+    REQUIRED
+)
+find_library(PQ_LIB pq
+    PATHS "C:/Program Files/msys64/mingw64/lib"
+    REQUIRED
 )
 
 target_link_libraries(server_gui PRIVATE
     shared
     Qt6::Widgets
+    ${PQXX_LIB}
+    ${PQ_LIB}
 )
 
 if (WIN32)

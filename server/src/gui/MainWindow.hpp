@@ -16,11 +16,14 @@
 #include "LPTF_Socket/LPTF_Socket.hpp"
 #include "LPTF_Packet/LPTF_Packet.hpp"
 
-// Структура що зберігає дані одного підключеного клієнта
+#include "LPTF_Database/LPTF_Database.hpp"
+
+// Struct pour stocker les informations d'un client connecté
 struct ClientInfo {
     SOCKET      socket;
     std::string ip;
     int         id;
+    int         dbId; 
 };
 
 class MainWindow : public QMainWindow {
@@ -33,16 +36,15 @@ public:
     MainWindow& operator=(const MainWindow& other) = delete;
 
 signals:
-    // Сигнали для безпечного оновлення GUI з фонового потоку
-    // Qt гарантує що слоти викличуться в головному потоці
+    // Signaux pour notifier l'application principale des événements réseau
     void clientConnected(int clientId, const QString& ip);
     void clientDisconnected(int clientId);
-    void responseReceived(int clientId, const QString& response);
+    void responseReceived(int clientId, const QString& type, const QString& response);
 
 private slots:
     void onClientConnected(int clientId, const QString& ip);
     void onClientDisconnected(int clientId);
-    void onResponseReceived(int clientId, const QString& response);
+    void onResponseReceived(int clientId, const QString& type, const QString& response);
     void onSendCommandClicked();
     void onDisconnectClientClicked();
     void onClientSelectionChanged();
@@ -64,6 +66,9 @@ private:
     std::atomic<bool>    _running;
     int                  _port;
 
+    // ── Base de données ───────────────────────────────────────────────────────
+    LPTF_Database        _db;
+
     // ── État des clients ─────────────────────────────────────────────────────
     // Clé = id client, valeur = infos du client
     std::map<int, ClientInfo> _clients;
@@ -79,6 +84,10 @@ private:
     void onPacketReceived(SOCKET clientSocket,
                           const std::vector<uint8_t>& data);
     SOCKET getSelectedSocket() const;
+
+// ── Base de données ───────────────────────────────────────────────────────
+    void initDatabase();         
+    void loadClientsFromDb();  
 
 protected:
     // Appelé quand l'utilisateur ferme la fenêtre

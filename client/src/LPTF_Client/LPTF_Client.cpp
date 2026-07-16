@@ -370,7 +370,7 @@ void LPTF_Client::run()
 
         std::vector<uint8_t> data = _socket.receiveRawData();
         if (data.empty())
-            break;
+            continue;
 
         LPTF_Packet request;
         if (!request.deserialize(data))

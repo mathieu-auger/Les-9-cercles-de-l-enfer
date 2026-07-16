@@ -9,7 +9,7 @@ int main()
 
     LPTF_Client client;
 
-    if (!client.connect("127.0.0.1", 9090)) {
+    if (!client.connect("192.168.56.1", 9090)) {
         std::cerr << "Connexion échouée" << std::endl;
         system("pause");
         return 1;
@@ -18,7 +18,7 @@ int main()
     std::cout << "Connecté au serveur !" << std::endl;
 
     client.sendPing();
-    
+
     client.run();
 
     return 0;

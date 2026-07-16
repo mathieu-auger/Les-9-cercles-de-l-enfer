@@ -119,6 +119,8 @@ bool LPTF_Socket::run()
 
                 if (data.empty()) {
                     std::cout << "Client déconnecté" << std::endl;
+                    if (_callback)
+                        _callback(client, {});
                     disconnectClient(client);
                     i--;
                 } else if (_callback) {

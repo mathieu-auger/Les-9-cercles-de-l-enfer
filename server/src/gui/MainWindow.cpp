@@ -9,6 +9,9 @@
 #include <QListWidgetItem>
 #include <QDateTime>
 #include <QStatusBar>
+#include <QDebug>
+
+#include "LPTF_Database/LPTF_Database.hpp"
 
 #include <iostream>
 
@@ -33,6 +36,8 @@ MainWindow::MainWindow(int port, QWidget* parent)
 
     setupUi();
     setupConnections();
+    initDatabase();
+    loadClientsFromDb();
     startServer();
 }
 
@@ -45,11 +50,9 @@ MainWindow::~MainWindow()
 // ── setupUi() ────────────────────────────────────────────────────────────────
 void MainWindow::setupUi()
 {
-    // ── Widget central ───────────────────────────────────────────────────────
     QWidget* central = new QWidget(this);
     setCentralWidget(central);
 
-    // ── Panneau gauche : liste des clients ───────────────────────────────────
     QGroupBox* clientGroup = new QGroupBox("Clients connectés", this);
     QVBoxLayout* clientLayout = new QVBoxLayout(clientGroup);
 
@@ -62,24 +65,21 @@ void MainWindow::setupUi()
     clientLayout->addWidget(_clientList);
     clientLayout->addWidget(_disconnectButton);
 
-    // ── Panneau droit : commandes + réponses ─────────────────────────────────
     QGroupBox* commandGroup = new QGroupBox("Commandes", this);
     QVBoxLayout* commandLayout = new QVBoxLayout(commandGroup);
 
-    // Sélecteur de commande
     QHBoxLayout* selectorLayout = new QHBoxLayout();
     QLabel* cmdLabel = new QLabel("Commande :", this);
     _commandSelector = new QComboBox(this);
-    _commandSelector->addItem("Infos système",    QVariant(static_cast<int>(PacketType::GET_SYSINFO)));
-    _commandSelector->addItem("Liste processus",  QVariant(static_cast<int>(PacketType::GET_PROCESSES)));
-    _commandSelector->addItem("Exécuter commande",QVariant(static_cast<int>(PacketType::EXEC_CMD)));
-    _commandSelector->addItem("Démarrer keylog",  QVariant(static_cast<int>(PacketType::START_KEYLOG)));
-    _commandSelector->addItem("Stopper keylog",   QVariant(static_cast<int>(PacketType::STOP_KEYLOG)));
+    _commandSelector->addItem("Infos système",     QVariant(static_cast<int>(PacketType::GET_SYSINFO)));
+    _commandSelector->addItem("Liste processus",   QVariant(static_cast<int>(PacketType::GET_PROCESSES)));
+    _commandSelector->addItem("Exécuter commande", QVariant(static_cast<int>(PacketType::EXEC_CMD)));
+    _commandSelector->addItem("Démarrer keylog",   QVariant(static_cast<int>(PacketType::START_KEYLOG)));
+    _commandSelector->addItem("Stopper keylog",    QVariant(static_cast<int>(PacketType::STOP_KEYLOG)));
 
     selectorLayout->addWidget(cmdLabel);
     selectorLayout->addWidget(_commandSelector);
 
-    // Champ pour commande shell
     QHBoxLayout* shellLayout = new QHBoxLayout();
     QLabel* shellLabel = new QLabel("Shell :", this);
     _shellInput = new QLineEdit(this);
@@ -89,7 +89,6 @@ void MainWindow::setupUi()
     shellLayout->addWidget(shellLabel);
     shellLayout->addWidget(_shellInput);
 
-    // Bouton envoyer
     _sendButton = new QPushButton("Envoyer la commande", this);
     _sendButton->setEnabled(false);
 
@@ -97,7 +96,6 @@ void MainWindow::setupUi()
     commandLayout->addLayout(shellLayout);
     commandLayout->addWidget(_sendButton);
 
-    // ── Réponse courante ─────────────────────────────────────────────────────
     QGroupBox* responseGroup = new QGroupBox("Réponse", this);
     QVBoxLayout* responseLayout = new QVBoxLayout(responseGroup);
 
@@ -107,7 +105,6 @@ void MainWindow::setupUi()
 
     responseLayout->addWidget(_responseDisplay);
 
-    // ── Historique des commandes ──────────────────────────────────────────────
     QGroupBox* historyGroup = new QGroupBox("Historique", this);
     QVBoxLayout* historyLayout = new QVBoxLayout(historyGroup);
 
@@ -117,13 +114,11 @@ void MainWindow::setupUi()
 
     historyLayout->addWidget(_historyDisplay);
 
-    // ── Panneau droit assemblé ────────────────────────────────────────────────
     QVBoxLayout* rightLayout = new QVBoxLayout();
     rightLayout->addWidget(commandGroup);
     rightLayout->addWidget(responseGroup);
     rightLayout->addWidget(historyGroup);
 
-    // ── Layout principal avec splitter ───────────────────────────────────────
     QHBoxLayout* mainLayout = new QHBoxLayout(central);
     mainLayout->addWidget(clientGroup, 1);
 
@@ -131,18 +126,13 @@ void MainWindow::setupUi()
     rightPanel->setLayout(rightLayout);
     mainLayout->addWidget(rightPanel, 3);
 
-    // ── Barre de statut ───────────────────────────────────────────────────────
     _statusLabel = new QLabel("Démarrage du serveur...", this);
     statusBar()->addWidget(_statusLabel);
 }
 
 // ── setupConnections() ───────────────────────────────────────────────────────
-// Connects tous les signaux aux slots correspondants
 void MainWindow::setupConnections()
 {
-    // Signaux réseau → slots GUI
-    // Qt::QueuedConnection garantit que les slots s'exécutent
-    // dans le thread principal même si les signaux viennent d'un autre thread
     connect(this, &MainWindow::clientConnected,
             this, &MainWindow::onClientConnected,
             Qt::QueuedConnection);
@@ -155,17 +145,29 @@ void MainWindow::setupConnections()
             this, &MainWindow::onResponseReceived,
             Qt::QueuedConnection);
 
-    // Signaux UI → slots
     connect(_sendButton, &QPushButton::clicked,
             this, &MainWindow::onSendCommandClicked);
 
     connect(_disconnectButton, &QPushButton::clicked,
             this, &MainWindow::onDisconnectClientClicked);
 
-    connect(_clientList, &QListWidget::currentRowChanged,
-            this, &MainWindow::onClientSelectionChanged);
+    connect(_clientList, &QListWidget::itemClicked,
+        this, [this](QListWidgetItem* item) {
+            if (!item) return;
+            _selectedClientId = item->data(Qt::UserRole).toInt();
+            if (_selectedClientId == -1) {
+                _sendButton->setEnabled(false);
+                _disconnectButton->setEnabled(false);
+                _statusLabel->setText("Client hors ligne");
+                return;
+            }
+            _sendButton->setEnabled(true);
+            _disconnectButton->setEnabled(true);
+            _statusLabel->setText("Client sélectionné : "
+                                  + QString::number(_selectedClientId));
+            qDebug() << "Item clicked, clientId:" << _selectedClientId;
+        });
 
-    // Activer le champ shell seulement pour EXEC_CMD
     connect(_commandSelector, &QComboBox::currentIndexChanged,
             this, [this](int index) {
                 PacketType type = static_cast<PacketType>(
@@ -174,13 +176,64 @@ void MainWindow::setupConnections()
             });
 }
 
+// ── initDatabase() ───────────────────────────────────────────────────────────
+
+void MainWindow::initDatabase()
+{
+    std::string connStr = "host=localhost port=5432 "
+                          "dbname=lptf_db "
+                          "user=lptf_user "
+                          "password=0000";
+
+    if (_db.connect(connStr)) {
+        _db.initializeSchema();
+        _db.setAllClientsOffline();
+        _statusLabel->setText("Base de données connectée");
+    } else {
+        _statusLabel->setText("Erreur : base de données non connectée");
+    }
+}
+
+// ── loadClientsFromDb() ──────────────────────────────────────────────────────
+
+void MainWindow::loadClientsFromDb()
+{
+    std::vector<ClientRecord> records = _db.loadAllClients();
+
+    for (const auto& record : records) {
+        QString label = QString::fromStdString(record.hostname)
+                      + "  —  "
+                      + QString::fromStdString(record.ip)
+                      + "  ["
+                      + QString::fromStdString(record.last_seen)
+                      + "]";
+
+        QListWidgetItem* item = new QListWidgetItem(label, _clientList);
+        item->setData(Qt::UserRole, -1);
+
+        if (!record.is_online)
+            item->setForeground(Qt::gray);
+    }
+}
+
 // ── startServer() ────────────────────────────────────────────────────────────
 void MainWindow::startServer()
 {
-    // Callback appelé par LPTF_Socket quand un paquet arrive
-    // On capture 'this' pour pouvoir émettre les signaux Qt
     _server.setCallback([this](SOCKET clientSocket,
                                 const std::vector<uint8_t>& data) {
+        if (data.empty()) {
+            // Клієнт відключився
+            int clientId = -1;
+            for (auto& pair : _clients) {
+                if (pair.second.socket == clientSocket) {
+                    clientId = pair.first;
+                    break;
+                }
+            }
+            if (clientId != -1)
+                emit clientDisconnected(clientId);
+            return;
+        }
         onPacketReceived(clientSocket, data);
     });
 
@@ -192,8 +245,6 @@ void MainWindow::startServer()
 
     _running = true;
 
-    // Lancer la boucle réseau dans un thread séparé
-    // Le thread principal reste libre pour Qt
     _serverThread = std::thread([this]() {
         _server.run();
     });
@@ -213,12 +264,9 @@ void MainWindow::stopServer()
 }
 
 // ── onPacketReceived() ───────────────────────────────────────────────────────
-// Appelé depuis le thread réseau quand un paquet arrive
-// On ne touche PAS aux widgets ici — on émet des signaux Qt à la place
 void MainWindow::onPacketReceived(SOCKET clientSocket,
                                    const std::vector<uint8_t>& data)
 {
-    // Vérifier si c'est un nouveau client
     bool isNewClient = true;
     int  clientId    = -1;
 
@@ -231,14 +279,13 @@ void MainWindow::onPacketReceived(SOCKET clientSocket,
     }
 
     if (isNewClient) {
-        // Nouveau client — lui assigner un ID et récupérer son IP
         clientId = _nextClientId++;
 
         ClientInfo info;
         info.socket = clientSocket;
         info.id     = clientId;
+        info.dbId   = -1; // ЗМІНА 3: ініціалізуємо dbId
 
-        // Récupérer l'IP depuis la socket
         sockaddr_in addr;
         int addrLen = sizeof(addr);
         getpeername(clientSocket,
@@ -250,49 +297,82 @@ void MainWindow::onPacketReceived(SOCKET clientSocket,
 
         _clients[clientId] = info;
 
-        // Émettre le signal — le slot s'exécutera dans le thread Qt
         emit clientConnected(clientId, QString::fromStdString(info.ip));
     }
 
-    // Parser le paquet
     LPTF_Packet packet;
     if (!packet.deserialize(data))
         return;
 
-    // Construire le texte de réponse selon le type
-    QString response;
+
     switch (packet.getType()) {
         case PacketType::PING:
             return;
+
         case PacketType::RES_SYSINFO:
-            response = "[SYSINFO]\n" + QString::fromStdString(packet.getPayloadStr());
+            emit responseReceived(clientId,
+                                  "SYSINFO",
+                                  QString::fromStdString(packet.getPayloadStr()));
             break;
+
         case PacketType::RES_PROCESSES:
-            response = "[PROCESSES]\n" + QString::fromStdString(packet.getPayloadStr());
+            emit responseReceived(clientId,
+                                  "PROCESSES",
+                                  QString::fromStdString(packet.getPayloadStr()));
             break;
+
         case PacketType::RES_CMD:
-            response = "[CMD]\n" + QString::fromStdString(packet.getPayloadStr());
+            emit responseReceived(clientId,
+                                  "CMD",
+                                  QString::fromStdString(packet.getPayloadStr()));
             break;
+
         case PacketType::RES_KEYLOG:
-            response = "[KEYLOG]\n" + QString::fromStdString(packet.getPayloadStr());
+            emit responseReceived(clientId,
+                                  "KEYLOG",
+                                  QString::fromStdString(packet.getPayloadStr()));
             break;
+
         default:
-            response = "[INCONNU]\n" + QString::fromStdString(packet.getPayloadStr());
+            emit responseReceived(clientId,
+                                  "INCONNU",
+                                  QString::fromStdString(packet.getPayloadStr()));
             break;
     }
-
-    emit responseReceived(clientId, response);
 }
 
 // ── onClientConnected() ──────────────────────────────────────────────────────
-// S'exécute dans le thread Qt — on peut modifier les widgets ici
+
 void MainWindow::onClientConnected(int clientId, const QString& ip)
 {
-    QString label = "Client " + QString::number(clientId)
-                  + "  —  " + ip;
+    //Sauvegarder le client dans la base de données
+    int dbId = _db.upsertClient(ip.toStdString(), "Unknown", "Unknown");
 
-    QListWidgetItem* item = new QListWidgetItem(label, _clientList);
-    item->setData(Qt::UserRole, clientId);
+    // Зберегти dbId у ClientInfo
+    if (_clients.count(clientId))
+        _clients[clientId].dbId = dbId;
+
+    // Verifier si le client est déjà dans la liste
+    bool found = false;
+    for (int i = 0; i < _clientList->count(); i++) {
+        QListWidgetItem* item = _clientList->item(i);
+        if (item->text().contains(ip)) {
+            item->setText("Client " + QString::number(clientId)
+                         + "  —  " + ip + "  [EN LIGNE]");
+            item->setForeground(Qt::green);
+            item->setData(Qt::UserRole, clientId);
+            found = true;
+            break;
+        }
+    }
+
+    if (!found) {
+        QString label = "Client " + QString::number(clientId)
+                      + "  —  " + ip + "  [EN LIGNE]";
+        QListWidgetItem* item = new QListWidgetItem(label, _clientList);
+        item->setData(Qt::UserRole, clientId);
+        item->setForeground(Qt::green);
+    }
 
     _statusLabel->setText("Nouveau client connecté : " + ip);
 }
@@ -300,11 +380,24 @@ void MainWindow::onClientConnected(int clientId, const QString& ip)
 // ── onClientDisconnected() ───────────────────────────────────────────────────
 void MainWindow::onClientDisconnected(int clientId)
 {
-    // Trouver et supprimer l'élément de la liste
+    // Зберегти офлайн статус у базі
+    if (_clients.count(clientId)) {
+        int dbId = _clients[clientId].dbId;
+        if (dbId > 0)
+            _db.setClientOffline(dbId);
+    }
+
+    // Montrer le client comme hors ligne dans la liste
     for (int i = 0; i < _clientList->count(); i++) {
         QListWidgetItem* item = _clientList->item(i);
         if (item->data(Qt::UserRole).toInt() == clientId) {
-            delete _clientList->takeItem(i);
+            QString ip = _clients.count(clientId)
+                       ? QString::fromStdString(_clients[clientId].ip)
+                       : "?";
+            item->setText("Client " + QString::number(clientId)
+                         + "  —  " + ip + "  [HORS LIGNE]");
+            item->setForeground(Qt::gray);
+            item->setData(Qt::UserRole, -1);
             break;
         }
     }
@@ -323,17 +416,25 @@ void MainWindow::onClientDisconnected(int clientId)
 }
 
 // ── onResponseReceived() ─────────────────────────────────────────────────────
-void MainWindow::onResponseReceived(int clientId, const QString& response)
+
+void MainWindow::onResponseReceived(int clientId, const QString& type,
+                                     const QString& response)
 {
-    // Afficher dans la zone de réponse principale
+    // Sauvegarder la réponse dans la base de données si le client est connu
+    if (_clients.count(clientId)) {
+        int dbId = _clients[clientId].dbId;
+        if (dbId > 0)
+            _db.saveLog(dbId, type.toStdString(), response.toStdString());
+    }
+
+    // Mettre à jour le GUI
     _responseDisplay->setText(response);
 
-    // Ajouter à l'historique avec horodatage et ID client
-    QString timestamp = QDateTime::currentDateTime()
-                            .toString("[hh:mm:ss]");
+    QString timestamp = QDateTime::currentDateTime().toString("[hh:mm:ss]");
     _historyDisplay->append(timestamp
                             + " Client " + QString::number(clientId)
-                            + "\n" + response + "\n");
+                            + " [" + type + "]\n"
+                            + response + "\n");
 }
 
 // ── onClientSelectionChanged() ───────────────────────────────────────────────
@@ -348,6 +449,15 @@ void MainWindow::onClientSelectionChanged()
     }
 
     _selectedClientId = item->data(Qt::UserRole).toInt();
+
+
+    if (_selectedClientId == -1) {
+        _sendButton->setEnabled(false);
+        _disconnectButton->setEnabled(false);
+        _statusLabel->setText("Client hors ligne — impossible d'envoyer des commandes");
+        return;
+    }
+
     _sendButton->setEnabled(true);
     _disconnectButton->setEnabled(true);
 
@@ -356,18 +466,26 @@ void MainWindow::onClientSelectionChanged()
 }
 
 // ── onSendCommandClicked() ───────────────────────────────────────────────────
+// 
+
 void MainWindow::onSendCommandClicked()
 {
+    qDebug() << "selectedClientId:" << _selectedClientId;
+    qDebug() << "clients count:" << (int)_clients.size();
+
     if (_selectedClientId == -1) {
         _statusLabel->setText("Aucun client sélectionné");
         return;
     }
 
     SOCKET clientSocket = getSelectedSocket();
-    if (clientSocket == INVALID_SOCKET)
-        return;
+    qDebug() << "socket valid:" << (clientSocket != INVALID_SOCKET);
 
-    // Récupérer le type de commande depuis le sélecteur
+    if (clientSocket == INVALID_SOCKET) {
+        _statusLabel->setText("Socket invalide!");
+        return;
+    }
+
     PacketType type = static_cast<PacketType>(
         _commandSelector->currentData().toInt());
 
@@ -375,7 +493,6 @@ void MainWindow::onSendCommandClicked()
     packet.setStatus(PacketStatus::REQUEST);
     packet.setType(type);
 
-    // Pour EXEC_CMD, ajouter le texte de la commande shell
     if (type == PacketType::EXEC_CMD) {
         std::string cmd = _shellInput->text().toStdString();
         if (cmd.empty()) {
@@ -401,8 +518,6 @@ void MainWindow::onDisconnectClientClicked()
         return;
 
     _server.disconnectClient(clientSocket);
-
-    // Le slot onClientDisconnected sera appelé via le signal
     emit clientDisconnected(_selectedClientId);
 }
 
