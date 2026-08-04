@@ -18,6 +18,8 @@
 
 #include "LPTF_Database/LPTF_Database.hpp"
 
+#include "LPTF_Analysis/LPTF_Analysis.hpp"
+
 // Struct pour stocker les informations d'un client connecté
 struct ClientInfo {
     SOCKET      socket;
@@ -48,6 +50,9 @@ private slots:
     void onSendCommandClicked();
     void onDisconnectClientClicked();
     void onClientSelectionChanged();
+    void onAnalyzeClicked();
+    
+    
 
 private:
     // ── Widgets ──────────────────────────────────────────────────────────────
@@ -56,10 +61,15 @@ private:
     QLineEdit*   _shellInput;
     QPushButton* _sendButton;
     QPushButton* _disconnectButton;
+    QPushButton*     _analyzeButton;
     QTextEdit*   _responseDisplay;
     QTextEdit*   _historyDisplay;
     QLabel*      _statusLabel;
+    
 
+    // Analyse
+    LPTF_Analysis    _analysis;
+    
     // ── Réseau ───────────────────────────────────────────────────────────────
     LPTF_Socket          _server;
     std::thread          _serverThread;
@@ -84,6 +94,8 @@ private:
     void onPacketReceived(SOCKET clientSocket,
                           const std::vector<uint8_t>& data);
     SOCKET getSelectedSocket() const;
+
+    
 
 // ── Base de données ───────────────────────────────────────────────────────
     void initDatabase();         

@@ -1,4 +1,5 @@
 #include "MainWindow.hpp"
+#include "AnalysisDialog.hpp"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -62,8 +63,13 @@ void MainWindow::setupUi()
     _disconnectButton = new QPushButton("Déconnecter le client", this);
     _disconnectButton->setEnabled(false);
 
+    _analyzeButton = new QPushButton("Analyser la réponse", this);
+    _analyzeButton->setEnabled(false); 
+
     clientLayout->addWidget(_clientList);
     clientLayout->addWidget(_disconnectButton);
+
+    
 
     QGroupBox* commandGroup = new QGroupBox("Commandes", this);
     QVBoxLayout* commandLayout = new QVBoxLayout(commandGroup);
@@ -95,6 +101,8 @@ void MainWindow::setupUi()
     commandLayout->addLayout(selectorLayout);
     commandLayout->addLayout(shellLayout);
     commandLayout->addWidget(_sendButton);
+
+    commandLayout->addWidget(_analyzeButton);
 
     QGroupBox* responseGroup = new QGroupBox("Réponse", this);
     QVBoxLayout* responseLayout = new QVBoxLayout(responseGroup);
@@ -174,6 +182,9 @@ void MainWindow::setupConnections()
                     _commandSelector->itemData(index).toInt());
                 _shellInput->setEnabled(type == PacketType::EXEC_CMD);
             });
+
+    connect(_analyzeButton, &QPushButton::clicked,        
+            this, &MainWindow::onAnalyzeClicked);
 }
 
 // ── initDatabase() ───────────────────────────────────────────────────────────
@@ -429,6 +440,7 @@ void MainWindow::onResponseReceived(int clientId, const QString& type,
 
     // Mettre à jour le GUI
     _responseDisplay->setText(response);
+    _analyzeButton->setEnabled(true);
 
     QString timestamp = QDateTime::currentDateTime().toString("[hh:mm:ss]");
     _historyDisplay->append(timestamp
@@ -528,6 +540,21 @@ SOCKET MainWindow::getSelectedSocket() const
     if (it == _clients.end())
         return INVALID_SOCKET;
     return it->second.socket;
+}
+
+void MainWindow::onAnalyzeClicked()
+{
+
+    std::string text = _responseDisplay->toPlainText().toStdString();
+
+    if (text.empty()) {
+        _statusLabel->setText("Aucune réponse à analyser");
+        return;
+    }
+
+
+    AnalysisDialog dialog(text, this);
+    dialog.exec();
 }
 
 // ── closeEvent() ─────────────────────────────────────────────────────────────

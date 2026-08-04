@@ -98,6 +98,8 @@ add_executable(test_gui
     ${CMAKE_SOURCE_DIR}/server/src/gui/MainWindow.cpp
     ${CMAKE_SOURCE_DIR}/server/src/gui/StartDialog.cpp
     ${CMAKE_SOURCE_DIR}/server/src/LPTF_Database/LPTF_Database.cpp
+    ${CMAKE_SOURCE_DIR}/server/src/gui/AnalysisDialog.cpp
+    ${CMAKE_SOURCE_DIR}/server/src/LPTF_Analysis/LPTF_Analysis.cpp
 )
 
 set_source_files_properties(

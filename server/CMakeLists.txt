@@ -29,6 +29,8 @@ add_executable(server_gui
     src/gui/StartDialog.cpp
     src/gui/MainWindow.cpp
     src/LPTF_Database/LPTF_Database.cpp
+    src/gui/AnalysisDialog.cpp 
+    src/LPTF_Analysis/LPTF_Analysis.cpp
 )
 
 set_source_files_properties(
@@ -43,7 +45,7 @@ target_include_directories(server_gui PRIVATE
     "C:/Program Files/msys64/mingw64/include"
 )
 
-# ── Знайти pqxx і pq ────────────────────────────────────────────────────────
+# ── Trouver pqxx et pq ────────────────────────────────────────────────────────
 find_library(PQXX_LIB pqxx
     PATHS "C:/Program Files/msys64/mingw64/lib"
     REQUIRED
