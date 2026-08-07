@@ -41,49 +41,94 @@ Developed at **La Plateforme** — *La grande école du numérique pour tous*
 ### Project Structure
 9-cercles/
 │
+
 ├── CMakeLists.txt
+
 ├── README.md
+
 │
+
 ├── shared/
+
 │ ├── ISystemFunctions.hpp # Abstract interface for OS functions
+
 │ ├── LPTF_Socket/
+
 │ │ ├── LPTF_Socket.hpp # Cross-platform socket wrapper
+
 │ │ └── LPTF_Socket.cpp
+
 │ └── LPTF_Packet/
+
 │ ├── LPTF_Packet.hpp # Binary protocol
+
 │ └── LPTF_Packet.cpp
+
 │
+
 ├── client/
+
 │ └── src/
+
 │ ├── main.cpp
+
 │ └── LPTF_Client/
+
 │ ├── LPTF_Client.hpp/.cpp
+
 │ ├── LPTF_Client_Windows.hpp/.cpp
+
 │ └── LPTF_Client_Linux.hpp/.cpp
+
 │
+
 ├── server/
+
 │ └── src/
+
+
 │ ├── main.cpp # Console version
+
 │ ├── main_gui.cpp # GUI entry point
+
 │ ├── gui/
+
 │ │ ├── MainWindow.hpp/.cpp
+
 │ │ ├── StartDialog.hpp/.cpp
+
 │ │ └── AnalysisDialog.hpp/.cpp
+
 │ ├── LPTF_Database/
+
 │ │ └── LPTF_Database.hpp/.cpp
+
 │ └── LPTF_Analysis/
+
 │ └── LPTF_Analysis.hpp/.cpp
+
 │
+
 ├── tests/
+
 │ ├── test_packet.cpp # 7 tests
+
 │ ├── test_database.cpp # 6 tests
+
 │ ├── test_client.cpp # 5 tests
+
 │ └── test_gui.cpp # 5 tests
+
 │
+
 └── protocol/
+
 └── RFC_LPTF.md
 
+
+
 ---
+
 
 ### The 9 Circles
 
