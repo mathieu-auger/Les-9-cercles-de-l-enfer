@@ -4,7 +4,7 @@
 
 // ── Constructeur ─────────────────────────────────────────────────────────────
 LPTF_Analysis::LPTF_Analysis()
-    // Phones: +33612345678, 06 12 34 56 78, 0612345678
+
     : _phone_regex(R"(\+?[\d][\d\s\-\.\(\)]{8,14}[\d])")
 
     // Email: user@domain.com
@@ -86,8 +86,16 @@ std::vector<std::string> LPTF_Analysis::find_phones(
     auto begin = std::sregex_iterator(text.begin(), text.end(), _phone_regex);
     auto end   = std::sregex_iterator();
 
-    for (auto it = begin; it != end; ++it)
-        results.push_back(it->str());
+    for (auto it = begin; it != end; ++it) {
+        std::string match = it->str();
+
+
+        int dot_count = std::count(match.begin(), match.end(), '.');
+        if (dot_count >= 3)
+            continue;
+
+        results.push_back(match);
+    }
 
     return results;
 }

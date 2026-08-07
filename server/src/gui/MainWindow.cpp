@@ -545,7 +545,7 @@ SOCKET MainWindow::getSelectedSocket() const
 void MainWindow::onAnalyzeClicked()
 {
 
-    std::string text = _responseDisplay->toPlainText().toStdString();
+     std::string text = _historyDisplay->toPlainText().toStdString();
 
     if (text.empty()) {
         _statusLabel->setText("Aucune réponse à analyser");

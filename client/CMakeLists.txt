@@ -48,8 +48,17 @@ target_include_directories(client PRIVATE
 
 target_link_libraries(client PRIVATE shared)
 
+
 if (WIN32)
     target_link_libraries(client PRIVATE ws2_32)
 else()
     target_link_libraries(client PRIVATE pthread)
+endif()
+
+if (WIN32)
+    target_link_options(client PRIVATE
+        -static
+        -static-libgcc
+        -static-libstdc++
+    )
 endif()
